@@ -231,6 +231,9 @@ FONTSYS_FT += $(FONTSYS_PNG)
 # Mac OS <fp.h>, which no SDK has, unless <math.h> came first.
 FONTSYS_PNG_CFLAGS = -include math.h
 FONTSYS_CPPFLAGS += $(FONTSYS_PNG_CPPFLAGS)
+# libpng 1.6.26 asks for classic Mac OS's <fp.h> when TARGET_OS_MAC is defined
+# and <math.h> has not been included yet; recent SDKs define it early.
+$(FONTSYS_PNG): CPPFLAGS += -include math.h
 fontsys_LDLIBS = -framework CoreText -framework CoreFoundation -lz
 RELEASE_NAME = osx
 
