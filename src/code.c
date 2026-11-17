@@ -561,6 +561,23 @@ hl_code *hl_code_read( const unsigned char *data, int size, char **error_msg ) {
 		}
 	}
 	CHK_ERROR();
+	// the function indexes of the functions and the natives must be each of 0..total-1 once:
+	// the tables they index (module.c, hl_code_hash_alloc) have total entries and are filled unchecked
+	{
+		int total = c->nfunctions + c->nnatives;
+		unsigned char *seen = (unsigned char*)malloc(total + 1);
+		memset(seen, 0, total + 1);
+		for(i=0;i<total;i++) {
+			int findex = i < c->nfunctions ? c->functions[i].findex : c->natives[i - c->nfunctions].findex;
+			if( findex < 0 || findex >= total || seen[findex] ) {
+				ERROR("Invalid function index");
+				break;
+			}
+			seen[findex] = 1;
+		}
+		free(seen);
+	}
+	CHK_ERROR();
 	ALLOC(c->constants, hl_constant, c->nconstants);
 	for (i = 0; i < c->nconstants; i++) {
 		int j;
