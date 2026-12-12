@@ -53,6 +53,8 @@ enum abstract EventType(Int) {
 	var TouchDown    = 200;
 	var TouchUp      = 201;
 	var TouchMove    = 202;
+	/** The system took a touch away (a gesture of its own): the finger was not lifted on anything. */
+	var TouchCancel  = 203;
 	var JoystickAxisMotion  = 300;
 	var JoystickBallMotion  = 301;
 	var JoystickHatMotion   = 302;

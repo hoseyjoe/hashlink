@@ -55,6 +55,7 @@ typedef enum {
 	TouchDown = 200,
 	TouchUp,
 	TouchMove,
+	TouchCancel,
 	JoystickAxisMotion = 300,
 	JoystickBallMotion,
 	JoystickHatMotion,
@@ -347,6 +348,13 @@ HL_PRIM bool HL_NAME(event_loop)( event_data *event ) {
 			break;
 		case SDL_EVENT_FINGER_UP:
 			event->type = TouchUp;
+			ios_touch(e.tfinger.windowID, e.tfinger.x, e.tfinger.y, &event->mouseX, &event->mouseY);
+			event->reference = (int)e.tfinger.fingerID;
+			break;
+		case SDL_EVENT_FINGER_CANCELED:
+			// the system took the touch (a back gesture, the notification shade):
+			// the finger is gone, but it was not lifted on anything
+			event->type = TouchCancel;
 			ios_touch(e.tfinger.windowID, e.tfinger.x, e.tfinger.y, &event->mouseX, &event->mouseY);
 			event->reference = (int)e.tfinger.fingerID;
 			break;
