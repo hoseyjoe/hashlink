@@ -10,6 +10,27 @@ enum abstract DisplayMode(Int) {
 	var Borderless = 2;
 }
 
+/** The kind of text being typed (SDL_TextInputType), which a soft keyboard is set up for. **/
+enum abstract TextInputType(Int) to Int {
+	var Text = 0;
+	var Name = 1;
+	var Email = 2;
+	var Username = 3;
+	var Password = 4;
+	var PasswordVisible = 5;
+	var Number = 6;
+	var NumberPassword = 7;
+	var NumberPasswordVisible = 8;
+}
+
+/** What a soft keyboard capitalizes by itself (SDL_Capitalization). **/
+enum abstract TextCapitalization(Int) to Int {
+	var None = 0;
+	var Sentences = 1;
+	var Words = 2;
+	var Letters = 3;
+}
+
 typedef DisplaySetting = {
 	width : Int,
 	height : Int,
@@ -334,6 +355,28 @@ class Window {
 		winStartTextInput(win);
 	}
 
+	/**
+		Starts text input for a kind of text, which a soft keyboard is set up for: a password
+		keyboard offers no suggestions, learns nothing and capitalizes nothing.
+		`capitalization`, `autocorrect` and `multiline` left null are SDL's to choose; it derives
+		capitalization from the type, but leaves autocorrect on for every type.
+	**/
+	public function startTextInputFor( type : TextInputType, ?capitalization : TextCapitalization, ?autocorrect : Bool, ?multiline : Bool ) : Void {
+		if( hasStartTextInputEx ) {
+			try {
+				winStartTextInputEx(win, type, capitalization == null ? -1 : (capitalization : Int),
+					autocorrect == null ? -1 : (autocorrect ? 1 : 0), multiline == null ? -1 : (multiline ? 1 : 0));
+				return;
+			} catch( e : Dynamic ) {
+				// an sdl.hdll older than the native throws "Primitive or library is missing": plain text input, as before
+				hasStartTextInputEx = false;
+			}
+		}
+		winStartTextInput(win);
+	}
+
+	static var hasStartTextInputEx = true;
+
 	public function stopTextInput() : Void {
 		winStopTextInput(win);
 	}
@@ -349,6 +392,9 @@ class Window {
 
 	@:hlNative("?sdl", "win_start_text_input")
 	static function winStartTextInput( win : WinPtr ) {}
+
+	@:hlNative("?sdl", "win_start_text_input_ex")
+	static function winStartTextInputEx( win : WinPtr, type : Int, capitalization : Int, autocorrect : Int, multiline : Int ) {}
 
 	@:hlNative("?sdl", "win_stop_text_input")
 	static function winStopTextInput( win : WinPtr ) {}

@@ -545,6 +545,26 @@ HL_PRIM void HL_NAME(win_start_text_input)( SDL_Window *win ) {
 	SDL_StartTextInput(win);
 }
 
+// The kind of text being typed, which a soft keyboard is set up for: type is an SDL_TextInputType,
+// capitalization an SDL_Capitalization. capitalization, autocorrect and multiline at -1 are left
+// to SDL, which derives them from the type (autocorrect is then on, whatever the type).
+HL_PRIM void HL_NAME(win_start_text_input_ex)( SDL_Window *win, int type, int capitalization, int autocorrect, int multiline ) {
+	SDL_PropertiesID props = SDL_CreateProperties();
+	SDL_SetEventEnabled(SDL_EVENT_TEXT_INPUT, true);
+	SDL_SetEventEnabled(SDL_EVENT_TEXT_EDITING, true);
+	if( !props ) {
+		SDL_StartTextInput(win);
+		return;
+	}
+	SDL_SetNumberProperty(props, SDL_PROP_TEXTINPUT_TYPE_NUMBER, type);
+	if( capitalization >= 0 ) SDL_SetNumberProperty(props, SDL_PROP_TEXTINPUT_CAPITALIZATION_NUMBER, capitalization);
+	if( autocorrect >= 0 ) SDL_SetBooleanProperty(props, SDL_PROP_TEXTINPUT_AUTOCORRECT_BOOLEAN, autocorrect != 0);
+	if( multiline >= 0 ) SDL_SetBooleanProperty(props, SDL_PROP_TEXTINPUT_MULTILINE_BOOLEAN, multiline != 0);
+	// SDL keeps a copy of them
+	SDL_StartTextInputWithProperties(win, props);
+	SDL_DestroyProperties(props);
+}
+
 HL_PRIM void HL_NAME(win_stop_text_input)( SDL_Window *win ) {
 	SDL_StopTextInput(win);
 }
@@ -706,6 +726,7 @@ DEFINE_PRIM(_VOID, set_vsync, _BOOL);
 DEFINE_PRIM(_BOOL, detect_win32, _NO_ARG);
 DEFINE_PRIM(_VOID, text_input, _BOOL);
 DEFINE_PRIM(_VOID, win_start_text_input, TWIN);
+DEFINE_PRIM(_VOID, win_start_text_input_ex, TWIN _I32 _I32 _I32 _I32);
 DEFINE_PRIM(_VOID, win_stop_text_input, TWIN);
 DEFINE_PRIM(_BOOL, win_text_input_active, TWIN);
 DEFINE_PRIM(_VOID, win_set_text_input_area, TWIN _I32 _I32 _I32 _I32 _I32);
