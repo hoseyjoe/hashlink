@@ -466,6 +466,15 @@ struct hl_type {
 #define hl_vobj_proto(t)			((void**)((hl_type*)(t) + 1))
 #define hl_type_proto_slots(nproto)	(1 + ((nproto) * sizeof(void*) + sizeof(hl_type) - 1) / sizeof(hl_type))
 
+#ifdef HL_LEGACY_HLC
+// HashLink C from a Haxe without HashLink 2.0's type layout (4.3 and older): an object's
+// hl_type is a plain static with no room after it for the table above, and a virtual call
+// reads t->vobj_proto[i]. Built with this, the runtime allocates the table apart
+// (hl_get_obj_proto) and the old name reaches it. Both the runtime and the generated C must
+// be compiled with it; HashLink's own VM must not.
+#	define vobj_proto vobj_table
+#endif
+
 C_FUNCTION_BEGIN
 
 HL_API int hl_type_size( hl_type *t );

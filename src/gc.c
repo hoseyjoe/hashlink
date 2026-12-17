@@ -1474,6 +1474,11 @@ retry_jit_alloc:
 }
 
 HL_PRIM void hl_flush_executable_memory( void *code, int size ) {
+#if defined(HL_IOS) || defined(HL_TVOS)
+	// Nothing to flush: no executable memory is handed out there (see above), and the device
+	// SDK has no __clear_cache for the builtin to call.
+	return;
+#endif
 #if defined(__GNUC__) || defined(__clang__)
 	__builtin___clear_cache((char*)code, (char*)code + size);
 #endif

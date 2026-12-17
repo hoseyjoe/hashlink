@@ -356,9 +356,17 @@ HL_API hl_runtime_obj *hl_get_obj_proto( hl_type *ot ) {
 		return t;
 	}
 
+#	ifdef HL_LEGACY_HLC
+	// No room after the type (see hl.h): the table lives apart, and is never empty, since
+	// a non-null vobj_table is what says the proto is built.
+	void **fptr = (void**)hl_malloc(alloc, sizeof(void*) * (t->nproto ? t->nproto : 1));
+	if( p )
+		memcpy(fptr, o->super->vobj_table, p->nproto * sizeof(void*));
+#	else
 	void **fptr = hl_vobj_proto(ot);
 	if( p )
 		memcpy(fptr, hl_vobj_proto(o->super), p->nproto * sizeof(void*));
+#	endif
 	for(i=0;i<o->nproto;i++) {
 		hl_obj_proto *pr = o->proto + i;
 		if( pr->pindex >= 0 ) fptr[pr->pindex] = m->functions_ptrs[pr->findex];
