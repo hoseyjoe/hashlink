@@ -1449,7 +1449,9 @@ retry_jit_alloc:
 	return ptr;
 #elif defined(HL_OS)
 	return malloc(size);
-#elif defined(HL_CONSOLE)
+#elif defined(HL_CONSOLE) || defined(HL_IOS) || defined(HL_TVOS)
+	// iOS runs only HashLink C: no JIT, and no executable memory for one (MAP_JIT and
+	// pthread_jit_write_protect_np are macOS's; the device SDK does not have them).
 	return NULL;
 #else
 	void *p;
@@ -1475,7 +1477,7 @@ HL_PRIM void hl_flush_executable_memory( void *code, int size ) {
 #if defined(__GNUC__) || defined(__clang__)
 	__builtin___clear_cache((char*)code, (char*)code + size);
 #endif
-#if defined(__APPLE__) && defined(__aarch64__)
+#if defined(__APPLE__) && defined(__aarch64__) && !defined(HL_IOS) && !defined(HL_TVOS)
 	pthread_jit_write_protect_np(true);
 #endif
 }
