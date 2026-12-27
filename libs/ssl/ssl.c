@@ -218,10 +218,15 @@ static int net_read(void *fd, unsigned char *buf, size_t len) {
 }
 
 static int net_write(void *fd, const unsigned char *buf, size_t len) {
-	int r = send((SOCKET)(int_val)fd, (char *)buf, (int)len, MSG_NOSIGNAL);
-	if( r == SOCKET_ERROR && is_block_error() )
-		return MBEDTLS_ERR_SSL_WANT_WRITE;
-	return r;
+	// Blocking, as net_read is: a peer that stops reading would otherwise hold up the garbage
+	// collector, and with it every other thread.
+	int r;
+	bool again;
+	hl_blocking(true);
+	r = send((SOCKET)(int_val)fd, (char *)buf, (int)len, MSG_NOSIGNAL);
+	again = r == SOCKET_ERROR && is_block_error(); // before hl_blocking can change the error
+	hl_blocking(false);
+	return again ? MBEDTLS_ERR_SSL_WANT_WRITE : r;
 }
 
 HL_PRIM void HL_NAME(ssl_set_socket)(mbedtls_ssl_context *ssl, hl_socket *socket) {
@@ -1219,3 +1224,125 @@ DEFINE_PRIM(_BYTES, cert_get_der, TCERT _REF(_I32));
 DEFINE_PRIM(TPKEY, key_generate_rsa, _I32);
 DEFINE_PRIM(_BYTES, key_write_pem, TPKEY);
 DEFINE_PRIM(_BYTES, cert_write_self_signed, TPKEY _BYTES _I32);
+
+// ---------------------------------------------------------------------------
+// P-256 key agreement and AES-256-GCM.
+//
+// For clients that speak a protocol of their own over those two, as WebCrypto offers them to a
+// browser. PSA only: Mbed TLS 4 removed the calls beneath it, and 3.6 has it as well.
+// ---------------------------------------------------------------------------
+
+#if defined(MBEDTLS_PSA_CRYPTO_C) && MBEDTLS_VERSION_NUMBER >= 0x03060000
+#define HL_SSL_VAULT_CRYPTO
+#include "mbedtls/platform_util.h"
+#endif
+
+#define P256_SCALAR 32
+#define P256_POINT 65
+#define GCM_KEY 32
+#define GCM_NONCE 12
+#define GCM_TAG 16
+
+/** A new key pair: the private scalar (32 bytes), then the uncompressed public point (65).
+    Null if the platform could not make one. */
+HL_PRIM vbyte *HL_NAME(p256_generate)() {
+#ifdef HL_SSL_VAULT_CRYPTO
+	unsigned char buf[P256_SCALAR + P256_POINT];
+	psa_key_attributes_t attr = PSA_KEY_ATTRIBUTES_INIT;
+	mbedtls_svc_key_id_t id = MBEDTLS_SVC_KEY_ID_INIT;
+	size_t n = 0, m = 0;
+	vbyte *out = NULL;
+	HL_NAME(ssl_init)();
+	psa_set_key_type(&attr, PSA_KEY_TYPE_ECC_KEY_PAIR(PSA_ECC_FAMILY_SECP_R1));
+	psa_set_key_bits(&attr, 256);
+	psa_set_key_usage_flags(&attr, PSA_KEY_USAGE_DERIVE | PSA_KEY_USAGE_EXPORT);
+	psa_set_key_algorithm(&attr, PSA_ALG_ECDH);
+	if( psa_generate_key(&attr, &id) == PSA_SUCCESS ) {
+		if( psa_export_key(id, buf, P256_SCALAR, &n) == PSA_SUCCESS && n == P256_SCALAR
+			&& psa_export_public_key(id, buf + P256_SCALAR, P256_POINT, &m) == PSA_SUCCESS && m == P256_POINT )
+			out = hl_copy_bytes((vbyte*)buf, sizeof(buf));
+		psa_destroy_key(id);
+	}
+	mbedtls_platform_zeroize(buf, sizeof(buf));
+	return out;
+#else
+	return NULL;
+#endif
+}
+
+/** The 32-byte shared secret of a private key (PKCS8 DER) and a peer's uncompressed point (65 bytes).
+    Null if the key is not a P-256 one, or the point is not on the curve. */
+HL_PRIM vbyte *HL_NAME(p256_derive)(vbyte *pkcs8, int len, vbyte *peer) {
+#ifdef HL_SSL_VAULT_CRYPTO
+	unsigned char secret[32];
+	psa_key_attributes_t attr = PSA_KEY_ATTRIBUTES_INIT;
+	mbedtls_svc_key_id_t id = MBEDTLS_SVC_KEY_ID_INIT;
+	mbedtls_pk_context pk;
+	size_t n = 0;
+	int r;
+	vbyte *out = NULL;
+	if( pkcs8 == NULL || len <= 0 || peer == NULL )
+		return NULL;
+	HL_NAME(ssl_init)();
+	mbedtls_pk_init(&pk);
+#if MBEDTLS_VERSION_MAJOR >= 4
+	r = mbedtls_pk_parse_key(&pk, (const unsigned char*)pkcs8, len, NULL, 0);
+#else
+	r = mbedtls_pk_parse_key(&pk, (const unsigned char*)pkcs8, len, NULL, 0, mbedtls_ctr_drbg_random, &ctr_drbg);
+#endif
+	if( r == 0 && mbedtls_pk_get_psa_attributes(&pk, PSA_KEY_USAGE_DERIVE, &attr) == 0
+		&& psa_get_key_type(&attr) == PSA_KEY_TYPE_ECC_KEY_PAIR(PSA_ECC_FAMILY_SECP_R1)
+		&& psa_get_key_bits(&attr) == 256 ) {
+		psa_set_key_algorithm(&attr, PSA_ALG_ECDH);
+		if( mbedtls_pk_import_into_psa(&pk, &attr, &id) == 0 ) {
+			if( psa_raw_key_agreement(PSA_ALG_ECDH, id, (const uint8_t*)peer, P256_POINT, secret, sizeof(secret), &n) == PSA_SUCCESS
+				&& n == sizeof(secret) )
+				out = hl_copy_bytes((vbyte*)secret, sizeof(secret));
+			psa_destroy_key(id);
+		}
+	}
+	mbedtls_pk_free(&pk);
+	mbedtls_platform_zeroize(secret, sizeof(secret));
+	return out;
+#else
+	return NULL;
+#endif
+}
+
+/** AES-256-GCM with a 12-byte nonce; the 16-byte tag follows the ciphertext. `out` holds len + 16
+    bytes when encrypting and len - 16 when decrypting. 0 done, 1 wrong tag, -1 anything else. */
+HL_PRIM int HL_NAME(aes256_gcm)(bool encrypt, vbyte *key, vbyte *nonce, vbyte *aad, int aad_len, vbyte *in, int len, vbyte *out) {
+#ifdef HL_SSL_VAULT_CRYPTO
+	psa_key_attributes_t attr = PSA_KEY_ATTRIBUTES_INIT;
+	mbedtls_svc_key_id_t id = MBEDTLS_SVC_KEY_ID_INIT;
+	unsigned char none[1];
+	size_t n = 0, size;
+	psa_status_t s;
+	if( key == NULL || nonce == NULL || aad_len < 0 || len < (encrypt ? 0 : GCM_TAG) || len > 0x7FFFFFFF - GCM_TAG )
+		return -1;
+	size = encrypt ? (size_t)len + GCM_TAG : (size_t)len - GCM_TAG;
+	HL_NAME(ssl_init)();
+	psa_set_key_type(&attr, PSA_KEY_TYPE_AES);
+	psa_set_key_bits(&attr, 256);
+	psa_set_key_usage_flags(&attr, encrypt ? PSA_KEY_USAGE_ENCRYPT : PSA_KEY_USAGE_DECRYPT);
+	psa_set_key_algorithm(&attr, PSA_ALG_GCM);
+	if( psa_import_key(&attr, (const uint8_t*)key, GCM_KEY, &id) != PSA_SUCCESS )
+		return -1;
+	if( encrypt )
+		s = psa_aead_encrypt(id, PSA_ALG_GCM, (const uint8_t*)nonce, GCM_NONCE, (const uint8_t*)aad, aad_len,
+			(const uint8_t*)in, len, (uint8_t*)out, size, &n);
+	else
+		s = psa_aead_decrypt(id, PSA_ALG_GCM, (const uint8_t*)nonce, GCM_NONCE, (const uint8_t*)aad, aad_len,
+			(const uint8_t*)in, len, size == 0 ? none : (uint8_t*)out, size, &n);
+	psa_destroy_key(id);
+	if( s == PSA_ERROR_INVALID_SIGNATURE )
+		return 1;
+	return s == PSA_SUCCESS && n == size ? 0 : -1;
+#else
+	return -1;
+#endif
+}
+
+DEFINE_PRIM(_BYTES, p256_generate, _NO_ARG);
+DEFINE_PRIM(_BYTES, p256_derive, _BYTES _I32 _BYTES);
+DEFINE_PRIM(_I32, aes256_gcm, _BOOL _BYTES _BYTES _BYTES _I32 _BYTES _I32 _BYTES);
