@@ -225,6 +225,7 @@ HL_PRIM bool HL_NAME(event_loop)( event_data *event ) {
 	while (true) {
 		SDL_Event e;
 		if ( !SDL_PollEvent(&e) ) break;
+		hl_gc_write_barrier(&event->text);
 		event->text = NULL;
 
 		// Handle window events first to make porting easier
@@ -450,6 +451,7 @@ HL_PRIM bool HL_NAME(event_loop)( event_data *event ) {
 		case SDL_EVENT_DROP_FILE: case SDL_EVENT_DROP_TEXT: {
 			vbyte* bytes = hl_copy_bytes(e.drop.data, (int)strlen(e.drop.data) + 1);
 			event->type = e.type == SDL_EVENT_DROP_FILE ? DropFile : DropText;
+			hl_gc_write_barrier(&event->dropFile);
 			event->dropFile = bytes;
 			event->window = e.drop.windowID;
 			break;

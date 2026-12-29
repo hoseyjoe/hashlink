@@ -199,6 +199,8 @@ static void checkCaptureFlags( HWND wnd ) {
 		disable_capture &= ~XButton1;
 	if ( !(GetAsyncKeyState(VK_XBUTTON2) & 0x8000) )
 		disable_capture &= ~XButton2;
+	if ( GetForegroundWindow() == wnd )
+		disable_capture &= ~NotForeground;
 }
 
 static bool setRelativeMode( HWND wnd, bool enabled ) {
@@ -596,7 +598,7 @@ static LRESULT CALLBACK WndProc( HWND wnd, UINT umsg, WPARAM wparam, LPARAM lpar
 			UINT size = DragQueryFileW(drop, i, NULL, 0) + 1; // + zero terminator
 			// We have to make a temporary unmanaged buffer copy due to async nature of event being
 			// processed and collected by Haxe event loop, and using GC-allocated buffer risks
-			// resulting in garbage data if GC is ran at any point inbetween due to freed buffer.
+			// resulting in garbage data if GC is ran at any point in between due to freed buffer.
 			// As a consequence, this event requires checks during fetching of the next event
 			// (and window destruction) in order to ensure Haxe side gets proper buffer without memory leaks.
 			vbyte* buffer = malloc(size * sizeof(WCHAR));
@@ -932,6 +934,7 @@ HL_PRIM bool HL_NAME(win_get_next_event)( dx_window *win, dx_event *e ) {
 		return false;
 	}
 	save = e->t;
+	hl_gc_write_barrier(&e->dropFile);
 	memcpy(e,&buf->events[buf->next_event++],sizeof(dx_event));
 	if ( e->type == DropFile ) {
 		// See WM_DROPFILES comment regarding GC

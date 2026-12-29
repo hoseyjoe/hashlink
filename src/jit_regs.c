@@ -171,8 +171,9 @@ static void regs_emit_mov( regs_ctx *ctx, ereg to, ereg from, emit_mode m ) {
 }
 
 static int regs_alloc_stack( regs_ctx *ctx, int size ) {
+	int align = size > 16 ? 16 : size;
 	ctx->stack_size += size;
-	ctx->stack_size += jit_pad_size(ctx->stack_size,size);
+	ctx->stack_size += jit_pad_size(ctx->stack_size,align);
 	return -ctx->stack_size;
 }
 
@@ -392,7 +393,7 @@ static void regs_compute_liveness( regs_ctx *ctx ) {
 		ctx->cur_op = cur_op;
 		hl_emit_reg_iter(jit,e,ctx,(void*)regs_write_live);
 		if( IS_CALL(e->op) ) {
-			// anticipate register usage in call so we can previlege this assign
+			// anticipate register usage in call so we can privilege this assign
 			ereg *r = hl_emit_get_args(jit->emit, e);
 			call_regs regs = {0};
 			bool needs_push = false;
