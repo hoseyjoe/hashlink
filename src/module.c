@@ -715,6 +715,40 @@ static void append_fields( char **p, hl_type *t ) {
 
 #define DISABLED_LIB_PTR ((void*)(int_val)2)
 
+// The system looks beside hl.exe and in the current directory, not beside the .hl file.
+static void *load_library_beside( const char *name ) {
+#	if defined(HL_CONSOLE)
+	return NULL;
+#	elif defined(HL_WIN)
+	wchar_t path[1024];
+	wchar_t *file = NULL;
+	DWORD len;
+	if( hl_setup.file_path == NULL )
+		return NULL;
+	// has to be absolute for the libraries that this one needs to be looked for beside it as well
+	len = GetFullPathNameW((wchar_t*)hl_setup.file_path,1024,path,&file);
+	if( len == 0 || len >= 1024 || file == NULL || (file - path) + strlen(name) >= 1024 )
+		return NULL;
+	while( *name )
+		*file++ = (unsigned char)*name++;
+	*file = 0;
+	return (void*)LoadLibraryExW(path,NULL,LOAD_WITH_ALTERED_SEARCH_PATH);
+#	else
+	char path[1024];
+	const char *file = hl_setup.file_path;
+	const char *slash;
+	int len;
+	if( file == NULL )
+		return NULL;
+	slash = strrchr(file,'/');
+	// a name without a slash would be looked for in the system's places again
+	len = slash ? snprintf(path,sizeof(path),"%.*s/%s",(int)(slash - file),file,name) : snprintf(path,sizeof(path),"./%s",name);
+	if( len < 0 || len >= (int)sizeof(path) )
+		return NULL;
+	return dlopen(path,RTLD_LAZY);
+#	endif
+}
+
 static void *resolve_library( const char *lib, bool is_opt ) {
 	char tmp[256];
 	void *h;
@@ -761,6 +795,16 @@ static void *resolve_library( const char *lib, bool is_opt ) {
 
 	strcpy(tmp+strlen(lib),".hdll");
 	h = dlopen(tmp,RTLD_LAZY);
+	if( h != NULL ) return h;
+
+#	ifdef HL_64
+	strcpy(tmp+strlen(lib),"64.hdll");
+	h = load_library_beside(tmp);
+	if( h != NULL ) return h;
+#	endif
+
+	strcpy(tmp+strlen(lib),".hdll");
+	h = load_library_beside(tmp);
 	if( h == NULL && !is_opt )
 		hl_fatal1("Failed to load library %s",tmp);
 	return h;

@@ -327,6 +327,41 @@ if(BUILD_TESTING)
     )
 
     #####################
+    # librarybeside.hl, with a library that is only in its own folder
+
+    if (WITH_VM)
+        set(BESIDE_DIR ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/test/beside)
+        add_library(beside_test.hdll MODULE
+            ${CMAKE_SOURCE_DIR}/other/tests/beside_test.c
+        )
+        target_include_directories(beside_test.hdll PRIVATE ${CMAKE_SOURCE_DIR}/src)
+        set_target_properties(beside_test.hdll
+            PROPERTIES
+            PREFIX ""
+            OUTPUT_NAME beside_test
+            SUFFIX .hdll
+            LIBRARY_OUTPUT_DIRECTORY ${BESIDE_DIR}
+        )
+        foreach( OUTPUTCONFIG ${CMAKE_CONFIGURATION_TYPES} )
+            string( TOUPPER ${OUTPUTCONFIG} OUTPUTCONFIG )
+            set_target_properties(beside_test.hdll
+                PROPERTIES
+                LIBRARY_OUTPUT_DIRECTORY_${OUTPUTCONFIG} ${BESIDE_DIR}
+            )
+        endforeach()
+        add_custom_command(OUTPUT ${BESIDE_DIR}/librarybeside.hl
+            COMMAND ${HAXE_COMPILER}
+                ${HAXE_HL_FLAGS}
+                -hl ${BESIDE_DIR}/librarybeside.hl
+                -cp ${CMAKE_SOURCE_DIR}/other/tests -main LibraryBeside
+            DEPENDS ${CMAKE_SOURCE_DIR}/other/tests/LibraryBeside.hx
+        )
+        add_custom_target(librarybeside.hl ALL
+            DEPENDS ${BESIDE_DIR}/librarybeside.hl
+        )
+    endif()
+
+    #####################
     # uvsample.hl
 
     add_custom_command(OUTPUT ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/test/uvsample.hl
@@ -488,6 +523,13 @@ if(BUILD_TESTING)
         )
         add_test(NAME callbackthrow.hl
             COMMAND hl ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/test/callbackthrow.hl
+        )
+        add_test(NAME librarybeside.hl
+            COMMAND hl ${BESIDE_DIR}/librarybeside.hl
+        )
+        add_test(NAME librarybeside_relative.hl
+            COMMAND hl beside/librarybeside.hl
+            WORKING_DIRECTORY ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/test
         )
         add_test(NAME uvsample.hl
             COMMAND hl ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/test/uvsample.hl 6001
