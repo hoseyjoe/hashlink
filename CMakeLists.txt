@@ -313,6 +313,20 @@ if(BUILD_TESTING)
     )
 
     #####################
+    # callbackthrow.hl
+
+    add_custom_command(OUTPUT ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/test/callbackthrow.hl
+        COMMAND ${HAXE_COMPILER}
+            ${HAXE_HL_FLAGS}
+            -hl ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/test/callbackthrow.hl
+            -cp ${CMAKE_SOURCE_DIR}/other/tests -main CallbackThrow
+        DEPENDS ${CMAKE_SOURCE_DIR}/other/tests/CallbackThrow.hx
+    )
+    add_custom_target(callbackthrow.hl ALL
+        DEPENDS ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/test/callbackthrow.hl
+    )
+
+    #####################
     # uvsample.hl
 
     add_custom_command(OUTPUT ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/test/uvsample.hl
@@ -393,6 +407,30 @@ if(BUILD_TESTING)
     )
 
     #####################
+    # callbackthrow.c
+
+    add_custom_command(OUTPUT ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/test/callbackthrow/callbackthrow.c
+        COMMAND ${HAXE_COMPILER}
+            -hl ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/test/callbackthrow/callbackthrow.c
+            -cp ${CMAKE_SOURCE_DIR}/other/tests -main CallbackThrow
+        DEPENDS ${CMAKE_SOURCE_DIR}/other/tests/CallbackThrow.hx
+    )
+    add_executable(callbackthrow
+        ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/test/callbackthrow/callbackthrow.c
+    )
+    set_target_properties(callbackthrow
+        PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/test/callbackthrow
+    )
+    target_include_directories(callbackthrow
+        PRIVATE ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/test/callbackthrow
+    )
+    target_link_libraries(callbackthrow
+        libhl
+        ${HLC_LIBRARIES}
+    )
+
+    #####################
     # uvsample.c
 
     add_custom_command(OUTPUT ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/test/uvsample/uvsample.c
@@ -448,6 +486,9 @@ if(BUILD_TESTING)
         add_test(NAME threads.hl
             COMMAND hl ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/test/threads.hl
         )
+        add_test(NAME callbackthrow.hl
+            COMMAND hl ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/test/callbackthrow.hl
+        )
         add_test(NAME uvsample.hl
             COMMAND hl ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/test/uvsample.hl 6001
         )
@@ -467,6 +508,9 @@ if(BUILD_TESTING)
     )
     add_test(NAME threads
         COMMAND threads
+    )
+    add_test(NAME callbackthrow
+        COMMAND callbackthrow
     )
     add_test(NAME uvsample
         COMMAND uvsample 6002

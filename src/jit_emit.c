@@ -2333,8 +2333,10 @@ static void emit_opcode( emit_ctx *ctx, hl_opcode *o ) {
 #if defined(HL_WIN) && defined(HL_64)
 			// On Win64 setjmp actually takes two arguments
 			// the jump buffer and the frame pointer (or the stack pointer if there is no FP)
+			// this has to be the address of our own frame, not the caller frame pointer saved there :
+			// longjmp unwinds until it reaches it, and a native caller can have anything in RBP
 			nargs = 2;
-			args[1] = emit_gen(ctx,LEA,MK_STACK_REG(0),UNUSED,M_PTR);
+			args[1] = emit_gen(ctx,LEA,MK_STACK_OFFS(0),UNUSED,M_PTR);
 #endif
 			ereg ret = emit_native_call(ctx, fun, args, nargs, &hlt_i32);
 			emit_test(ctx, ret, OJNull);
