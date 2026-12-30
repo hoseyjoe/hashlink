@@ -366,8 +366,12 @@ HL_PRIM bool HL_NAME(event_loop)( event_data *event ) {
 #						if SDL_VERSION_ATLEAST(2,0,4)
 			if (e.wheel.direction == SDL_MOUSEWHEEL_FLIPPED) event->wheelDelta *= -1;
 #						endif
-			event->mouseX = e.wheel.x;
-			event->mouseY = e.wheel.y;
+			{
+				float d = id_density(e.wheel.windowID);
+				event->mouseX = e.wheel.mouse_x * d;
+				event->mouseY = e.wheel.mouse_y * d;
+				ios_from_screen(e.wheel.windowID, &event->mouseX, &event->mouseY);
+			}
 			break;
 		case SDL_EVENT_TEXT_EDITING:
 			event->type = TextEditing;
