@@ -145,7 +145,9 @@ HL_PRIM vdynamic *HL_NAME(result_next)( result *r ) {
 				if( lengths == NULL ) hl_error("mysql_fetch_lengths");
 			}
 			arg.t = &hlt_bytes;
-			arg.v.ptr = row[i];
+			// conv_bytes keeps the pointer it is given, and mysql_fetch_row frees this row for the next : give it a copy
+			// (+1 : the zero that follows each value)
+			arg.v.ptr = hl_copy_bytes((vbyte*)row[i], lengths[i] + 1);
 			length.v.i = lengths[i];
 			value = hl_dyn_call(conv_bytes, pargs, 2);
 			break;
