@@ -61,6 +61,7 @@ HL_PRIM bool HL_NAME(ui_sentinel_is_paused)( vsentinel *s ) {
 HL_PRIM void HL_NAME(ui_close_console)() {
 }
 
+#ifndef HL_MAC // ui_mac.m
 HL_PRIM vbyte *HL_NAME(ui_choose_file)( bool forSave, vdynamic *options ) {
 	return NULL;
 }
@@ -68,6 +69,7 @@ HL_PRIM vbyte *HL_NAME(ui_choose_file)( bool forSave, vdynamic *options ) {
 HL_PRIM vbyte *HL_NAME(ui_choose_dir)( vdynamic *options ) {
 	return NULL;
 }
+#endif
 
 HL_PRIM bool HL_NAME(ui_set_clipboard_text)(char* text) {
 	return false;
@@ -97,8 +99,10 @@ DEFINE_PRIM(_VOID, ui_sentinel_tick, _SENTINEL);
 DEFINE_PRIM(_VOID, ui_sentinel_pause, _SENTINEL _BOOL);
 DEFINE_PRIM(_BOOL, ui_sentinel_is_paused, _SENTINEL);
 
+#ifndef HL_MAC
 DEFINE_PRIM(_BYTES, ui_choose_file, _BOOL _DYN);
 DEFINE_PRIM(_BYTES, ui_choose_dir, _DYN);
+#endif
 
 DEFINE_PRIM(_BOOL, ui_set_clipboard_text, _BYTES);
 DEFINE_PRIM(_BYTES, ui_get_clipboard_text, _NO_ARG);

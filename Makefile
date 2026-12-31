@@ -235,6 +235,8 @@ FONTSYS_CPPFLAGS += $(FONTSYS_PNG_CPPFLAGS)
 # and <math.h> has not been included yet; recent SDKs define it early.
 $(FONTSYS_PNG): CPPFLAGS += -include math.h
 fontsys_LDLIBS = -framework CoreText -framework CoreFoundation -lz
+UI += libs/ui/ui_mac.o
+ui_LDLIBS = -framework AppKit -framework UniformTypeIdentifiers
 RELEASE_NAME = osx
 
 # Mac native debug
@@ -341,6 +343,9 @@ libs/ssl/ssl.o: libs/ssl/ssl.c
 	$(CC) $(CFLAGS) $(CPPFLAGS) -c -o $@ $<
 ssl.hdll: $(SSL) $(LIBHL)
 
+# .SUFFIXES below has no .m
+libs/ui/ui_mac.o: libs/ui/ui_mac.m
+	$(CC) $(CFLAGS) $(CPPFLAGS) -c -o $@ $<
 ui.hdll: $(UI) $(LIBHL)
 
 uv_LDLIBS = -luv

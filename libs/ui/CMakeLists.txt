@@ -5,6 +5,15 @@ if(WIN32)
 	target_link_libraries(ui.hdll Shell32 Ole32)
 endif()
 
+# Not iOS, which is APPLE too: it has no AppKit and keeps the stubs.
+if(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+    enable_language(OBJC)
+    # hl.h must see what the C files see (HL_LEGACY_HLC comes in this way)
+    set(CMAKE_OBJC_FLAGS "${CMAKE_OBJC_FLAGS} ${CMAKE_C_FLAGS}")
+    target_sources(ui.hdll PRIVATE ui_mac.m)
+    target_link_libraries(ui.hdll "-framework AppKit" "-framework UniformTypeIdentifiers")
+endif()
+
 set_as_hdll(ui)
 
 target_link_libraries(ui.hdll
