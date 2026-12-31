@@ -136,5 +136,15 @@ HL_PRIM vbyte *HL_NAME(ui_choose_dir)( vdynamic *options ) {
 	return choose(false, true, options);
 }
 
+/*
+	Only here to be found: a ui.hdll from before these dialogs has the two
+	functions above as well, and answers as if the user had cancelled. Bound as
+	an optional primitive ("?ui"), this one tells them apart.
+*/
+HL_PRIM bool HL_NAME(ui_has_file_dialogs)() {
+	return true;
+}
+
+DEFINE_PRIM(_BOOL, ui_has_file_dialogs, _NO_ARG);
 DEFINE_PRIM(_BYTES, ui_choose_file, _BOOL _DYN);
 DEFINE_PRIM(_BYTES, ui_choose_dir, _DYN);
