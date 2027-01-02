@@ -108,6 +108,15 @@ HL_PRIM void hl_socket_init() {
 #endif
 }
 
+// On Apple's systems a write to a connection that the other side, or iOS while the app was away, has closed
+// ends the program, by SIGPIPE, unless its socket says not to. It is an error like any other then.
+static void no_sigpipe( SOCKET s ) {
+#	if defined(HL_MAC) || defined(HL_IOS) || defined(HL_TVOS)
+	int on = 1;
+	setsockopt(s,SOL_SOCKET,SO_NOSIGPIPE,&on,sizeof(on));
+#	endif
+}
+
 HL_PRIM hl_socket *hl_socket_new( bool udp ) {
 	SOCKET s;
 	if( udp )
@@ -116,9 +125,7 @@ HL_PRIM hl_socket *hl_socket_new( bool udp ) {
 		s = socket(AF_INET,SOCK_STREAM,0);
 	if( s == INVALID_SOCKET )
 		return NULL;
-#	ifdef HL_MAC
-	setsockopt(s,SOL_SOCKET,SO_NOSIGPIPE,NULL,0);
-#	endif
+	no_sigpipe(s);
 #	ifdef HL_POSIX
 	// we don't want sockets to be inherited in case of exec
 	{
@@ -297,6 +304,7 @@ HL_PRIM hl_socket *hl_socket_accept( hl_socket *s ) {
 	hl_blocking(false);
 	if( nsock == INVALID_SOCKET )
 		return NULL;
+	no_sigpipe(nsock);
 	hs = (hl_socket*)hl_gc_alloc_noptr(sizeof(hl_socket));
 	hs->sock = nsock;
 	return hs;
