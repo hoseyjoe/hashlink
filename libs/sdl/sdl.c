@@ -18,6 +18,7 @@
 #	include <OpenGLES/ES3/gl.h>
 #	include <OpenGLES/ES3/glext.h>
 #endif
+#include "ios_away.h"
 
 #ifndef SDL_MAJOR_VERSION
 #	error "SDL3 SDK not found in hl/include/sdl/"
@@ -122,6 +123,9 @@ HL_PRIM bool HL_NAME(init_once)() {
 		hl_error("SDL_Init failed: %s", hl_to_utf16(SDL_GetError()));
 		return false;
 	}
+#	ifdef HL_IOS
+	hl_ios_away_init();
+#	endif
 	setlocale(LC_ALL, "C");
 #	ifdef _WIN32
 	// Set the internal windows timer period to 1ms (will give accurate sleep for vsync)
@@ -224,7 +228,11 @@ static void ios_touch( SDL_WindowID id, float tx, float ty, int *x, int *y ) {
 HL_PRIM bool HL_NAME(event_loop)( event_data *event ) {
 	while (true) {
 		SDL_Event e;
+#ifdef HL_IOS
+		if ( !hl_ios_poll_event(&e) ) break;
+#else
 		if ( !SDL_PollEvent(&e) ) break;
+#endif
 		hl_gc_write_barrier(&event->text);
 		event->text = NULL;
 
