@@ -29,6 +29,8 @@ static void tell( SDL_EventType type ) {
 	SDL_zero(e);
 	e.type = type;
 	SDL_PushEvent(&e);
+	// what SDL tells of the app itself is heard by watches only, and is never in the queue
+	SDL_FlushEvents(SDL_EVENT_TERMINATING, SDL_EVENT_DID_ENTER_FOREGROUND);
 }
 
 // A frame of the app's: what is waiting is heard. How long that took, in ms.
@@ -41,6 +43,23 @@ static int frame( void ) {
 
 static int SDLCALL come_back( void *ms ) {
 	SDL_Delay((Uint32)(intptr_t)ms);
+	tell(SDL_EVENT_WILL_ENTER_FOREGROUND);
+	return 0;
+}
+
+// iOS says it in the middle of SDL's event pump, where SDL also runs what other threads ask of this one.
+static void SDLCALL leave( void *unused ) { tell(SDL_EVENT_DID_ENTER_BACKGROUND); }
+
+static int SDLCALL ask_to_leave( void *unused ) {
+	SDL_RunOnMainThread(leave, NULL, false);
+	return 0;
+}
+
+// What is waiting while the app is away, looked at just before it comes back.
+static bool still_waiting = false;
+static int SDLCALL look_and_come_back( void *ms ) {
+	SDL_Delay((Uint32)(intptr_t)ms);
+	still_waiting = SDL_HasEvent(SDL_EVENT_TEXT_INPUT);
 	tell(SDL_EVENT_WILL_ENTER_FOREGROUND);
 	return 0;
 }
@@ -93,6 +112,19 @@ int main( void ) {
 	bool heard = hl_ios_poll_event(&e);
 	check(heard && e.type == SDL_EVENT_KEY_DOWN, "an event from before is kept");
 	check(SDL_GetTicks() - start >= 200, "for when the app is back");
+	SDL_WaitThread(user, NULL);
+
+	// gone in the very pump that the next event is taken after. SDL frees a taken event's text at the next
+	// pump, and there are many while the app is away: it has to be left in the queue till then.
+	frame();
+	SDL_WaitThread(SDL_CreateThread(ask_to_leave, "ios", NULL), NULL);
+	tell(SDL_EVENT_TEXT_INPUT);
+	user = SDL_CreateThread(look_and_come_back, "user", (void *)(intptr_t)300);
+	start = SDL_GetTicks();
+	heard = hl_ios_poll_event(&e);
+	check(SDL_GetTicks() - start >= 200, "told in the pump: it waits as well");
+	check(heard && e.type == SDL_EVENT_TEXT_INPUT, "and the text is heard");
+	check(still_waiting, "which was not taken before the app was back");
 	SDL_WaitThread(user, NULL);
 
 	SDL_Quit();
