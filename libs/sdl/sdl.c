@@ -788,8 +788,11 @@ HL_PRIM SDL_Window *HL_NAME(win_create_ex)(int x, int y, int width, int height, 
 #	ifdef HL_IOS
 	// As on a Mac below: without it the screen gets one pixel per point, stretched 2x or 3x.
 	sdlFlags |= SDL_WINDOW_HIGH_PIXEL_DENSITY;
+	// Not borderless: to SDL that is a window with no status bar (the clock and the battery).
+#	else
+	sdlFlags |= SDL_WINDOW_BORDERLESS;
 #	endif
-	SDL_Window* win = SDL_CreateWindow("", width, height, SDL_WINDOW_BORDERLESS | sdlFlags);
+	SDL_Window* win = SDL_CreateWindow("", width, height, sdlFlags);
 #else
 #	ifdef HL_WIN
 	if( background )
