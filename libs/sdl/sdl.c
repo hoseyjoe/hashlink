@@ -593,6 +593,9 @@ HL_PRIM void HL_NAME(win_set_text_input_area)( SDL_Window *win, int x, int y, in
 		// SDL slides the view up until this rect's bottom meets the keyboard's top. The rect is
 		// the line of text: some more, so the field's own border and a gap clear it too.
 		h += (int)(16 * d);
+		// An app that moves clear of the keyboard itself asks for no sliding: SDL does none for a
+		// rect without a height, which it uses for nothing else on iOS.
+		if( !SDL_GetHintBoolean("HL_IOS_KEYBOARD_SLIDE", true) ) h = 0;
 	}
 #endif
 	r.x = (int)(x / d);
