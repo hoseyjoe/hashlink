@@ -4,6 +4,7 @@
 */
 #define HL_NAME(n) ui_##n
 #include <hl.h>
+#include <unistd.h>
 #include <AppKit/AppKit.h>
 #include <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
@@ -87,6 +88,11 @@ static unichar *run_panel( bool forSave, bool isFolder, NSString *title, NSStrin
 
 	if( [panel runModal] == NSModalResponseOK ) {
 		NSString *path = [[panel URL] path];
+		// a URL has its accents as separate characters, which few programs draw well. Mac disks
+		// take either form, but a network one may not: keep it if only that one is there.
+		NSString *composed = [path precomposedStringWithCanonicalMapping];
+		if( access([composed UTF8String], F_OK) == 0 || access([path UTF8String], F_OK) != 0 )
+			path = composed;
 		NSUInteger len = [path length];
 		result = (unichar*)calloc(len + 1, sizeof(unichar));
 		[path getCharacters:result range:NSMakeRange(0, len)];
